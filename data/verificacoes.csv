@@ -1,0 +1,38 @@
+verificacao,ordem,categoria,grao,nome,descricao,valor_significa
+C01,1,Emendas × Documentos,Emenda,Empenhado da emenda diferente da soma dos empenhos,Valor empenhado no arquivo de emendas não bate com a soma do empenhado nos documentos da mesma emenda (tolerância R$ 1).,Diferença absoluta
+C02,2,Emendas × Documentos,Emenda,Pago da emenda diferente da soma dos pagamentos,"Pago + RAP pago no arquivo de emendas não bate com a soma do pago nos documentos (OB, GP, DF...) da emenda.",Diferença absoluta
+C03,3,Emendas × Documentos,Emenda,Emenda sem nenhum documento,Código de emenda presente no arquivo de emendas que não aparece em nenhum documento.,Empenhado da emenda
+C04,4,Emendas × Documentos,Documento,Documento ligado a emenda inexistente,Documento cujo código de emenda não existe no arquivo de emendas.,Empenhado + pago do documento
+C05,5,Emendas × Documentos,Emenda,Tipo de emenda diferente entre as bases,O tipo de emenda nos documentos é diferente do tipo informado no arquivo de emendas.,Empenhado da emenda
+C06,6,Emendas × Documentos,Emenda,"Função, subfunção ou ação diferente entre as bases","Algum documento da emenda tem função, subfunção ou ação orçamentária diferente da emenda (desconsiderando o valor MULTIPLO).",Empenhado da emenda
+C07,7,Emendas × Documentos,Emenda,Documentos somam múltiplo exato do empenhado,"A soma do empenhado nos documentos é exatamente 2, 3 ou mais vezes o empenhado da emenda: sinal de documentos repetidos.",Excesso nos documentos
+V01,8,Valores,Emenda,Pago maior que empenhado,"No arquivo de emendas, o valor pago do exercício é maior que o empenhado.",Excesso pago
+V02,9,Valores,Emenda,Pago + RAP pago maior que empenhado,Pago no exercício somado ao RAP pago supera o valor empenhado da emenda.,Excesso pago
+V03,10,Valores,Emenda,Liquidado maior que empenhado,Valor liquidado maior que o empenhado na mesma emenda.,Excesso liquidado
+V04,11,Valores,Emenda,Pago maior que liquidado,Valor pago no exercício maior que o liquidado.,Excesso pago
+V05,12,Valores,Emenda,Valor negativo na emenda,"Empenhado, liquidado, pago ou RAP com valor negativo no arquivo de emendas.",Soma dos negativos
+V06,13,Valores,Emenda,Emenda com empenhado zero,Emenda registrada com valor empenhado igual a zero.,Pago + RAP pago
+V07,14,Valores,Emenda,Documentos pagam mais que empenham,"Somando os documentos da emenda, o pago supera o empenhado.",Excesso pago
+V08,15,Valores,Documento,Pagamento com valor negativo,Documento da fase de pagamento com valor pago negativo (estorno sem identificação).,Valor negativo
+V09,16,Valores,Documento,Empenho com valor zero,Nota de empenho registrada com valor empenhado igual a zero.,—
+V10,17,Valores,Documento,Documento com valor acima de R$ 1 bilhão,Um único documento com empenhado ou pago acima de R$ 1 bi: valor atípico que merece conferência.,Empenhado + pago
+S01,18,Sem informação,Emenda,Emenda sem código (S/I),Linha do arquivo de emendas sem código de emenda; não dá para ligar aos documentos.,Empenhado
+S02,19,Sem informação,Emenda,Emenda sem autor,Nome do autor sem informação no arquivo de emendas.,Empenhado
+S03,20,Sem informação,Emenda,Emenda sem município,Município ou código IBGE sem informação (inclui gastos nacionais e por UF).,Empenhado
+S04,21,Sem informação,Emenda,Emenda sem UF,UF sem informação no arquivo de emendas.,Empenhado
+S05,22,Sem informação,Documento,Documento sem código de emenda,Documento sem código de emenda (S/I); fica fora de qualquer cruzamento.,Empenhado + pago
+S06,23,Sem informação,Documento,Documento sem autor,Nome do autor sem informação no documento.,Empenhado + pago
+S07,24,Sem informação,Documento,Documento sem favorecido identificado,"CPF/CNPJ do favorecido ausente ou com código de sem informação (-1, -11, -8, -3).",Empenhado + pago
+S08,25,Sem informação,Documento,Documento sem UF do favorecido,UF do favorecido vazia ou com código de sem informação.,Empenhado + pago
+S09,26,Sem informação,Documento,Documento sem UF do local de gasto,UF do local de gasto sem informação (-1) no documento.,Empenhado + pago
+S10,27,Sem informação,Documento,Documento sem município de gasto,Município de gasto sem informação no documento.,Empenhado + pago
+S11,28,Sem informação,Documento,Documento sem plano orçamentário,Plano orçamentário sem informação no documento.,Empenhado + pago
+S12,29,Sem informação,Documento,Documento sem órgão ou UG,Órgão ou unidade gestora vazios no documento.,Empenhado + pago
+S13,30,Sem informação,Documento,Documento com classificação MULTIPLO,"Função, subfunção ou ação orçamentária do documento preenchida como MULTIPLO, sem a classificação real.",Empenhado + pago
+S14,31,Sem informação,Documento,Liquidação sem valor,Documentos da fase de liquidação vêm com empenhado e pago zerados; a base de documentos não traz o valor liquidado.,—
+K01,32,Coerência,Emenda,Autor incompatível com o tipo de emenda,"Ex.: emenda de comissão com autor Relator Geral, emenda individual com autor bancada ou comissão.",Empenhado
+K02,33,Coerência,Emenda,Pagamento antes do primeiro empenho,A data do primeiro pagamento da emenda é anterior à data do primeiro empenho nos documentos.,Pago nos documentos
+K03,34,Coerência,Documento,Data do movimento fora do ano do documento,"O número do documento indica um ano (ex.: 2020NE...), mas a data do movimento é de outro ano.",Empenhado + pago
+D01,35,Duplicidade e formato,Documento,Linha de documento duplicada,"Cópias idênticas da mesma linha de documento (mesmo documento, data, fase, valores, emenda e favorecido).",Valor em duplicidade
+D02,36,Duplicidade e formato,Documento,Documento com mais de uma fase,"O mesmo número de documento aparece em fases diferentes (empenho, liquidação, pagamento).",Empenhado + pago
+D04,37,Duplicidade e formato,Documento,Favorecido identificado por código de UG,Campo CPF/CNPJ preenchido com código de unidade gestora (6 dígitos) em vez de CPF ou CNPJ.,Empenhado + pago

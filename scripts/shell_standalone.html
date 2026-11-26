@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inconsistências nos Dados — Central das Emendas</title>
+<meta name="description" content="Painel de inconsistências nas bases de emendas parlamentares e documentos do Portal da Transparência.">
+<style>
+  :root {
+    --color-fg: #1c232b; --color-fg-muted: #5d6874; --color-bg: #ffffff; --color-panel: #f4f6f9; --color-border-line: #e2e6eb;
+    --cds-surface-popover: #ffffff; --cds-border: #d8dee6; --cds-shadow-popover: 0 6px 18px rgba(16, 30, 54, .14);
+    --page: #f3f5f8; color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --color-fg: #e6ebf1; --color-fg-muted: #9aa6b2; --color-bg: #18212b; --color-panel: #1f2a36; --color-border-line: #2c3846;
+      --cds-surface-popover: #1f2a36; --cds-border: #33414f; --cds-shadow-popover: 0 6px 18px rgba(0, 0, 0, .45);
+      --page: #0f151c; color-scheme: dark;
+    }
+  }
+  html, body { margin: 0; background: var(--page); color: var(--color-fg); }
+  body { padding: 20px max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px)); }
+  #dash-root { max-width: 1240px; margin: 0 auto; }
+  .dash-skeleton { color: transparent !important; background: var(--color-panel); border-radius: 4px; }
+</style>
+</head>
+<body>
+<div id="dash-root">
+<!--PAGE-->
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script>
+/* Carregador mínimo que imita a API do painel: lê os CSVs da pasta data/, calcula e redesenha a cada filtro. */
+window.dash = (() => {
+  const SRC = { verificacoes: 'data/verificacoes.csv', agregado: 'data/agregado.csv', casos: 'data/casos.csv', totais: 'data/totais.csv' };
+  const DEFAULTS = { ano: '', tipo: '', uf: '', cat: '', verif: 'C01' };
+  let params = { ...DEFAULTS };
+  const raw = {}, state = {}, calcs = {}, draws = new Map(), onDatas = [];
+  let cache = {}, queued = false;
+  function data(id) {
+    if (SRC[id]) return state[id] === 'ok' ? { status: 'ok', data: raw[id], columns: raw[id].columns } : { status: state[id] || 'loading', data: [] };
+    if (calcs[id]) {
+      if (id in cache) return cache[id];
+      const ins = calcs[id].inputs.map(data);
+      let r;
+      if (ins.some((i) => i.status === 'error')) r = { status: 'error', data: null };
+      else if (ins.some((i) => i.status !== 'ok')) r = { status: 'loading', data: null };
+      else { try { r = { status: 'ok', data: calcs[id].fn(...ins.map((i) => i.data)) }; } catch (e) { console.error(id, e); r = { status: 'error', data: null }; } }
+      return (cache[id] = r);
+    }
+    return { status: 'missing', data: [] };
+  }
+  const runDraw = (name) => { const fn = draws.get(name); if (fn) document.querySelectorAll(`[data-draw="${name}"]`).forEach((el) => { try { fn(el); } catch (e) { console.error(name, e); } }); };
+  function render() { queued = false; cache = {}; onDatas.forEach((f) => { try { f(); } catch (e) { console.error(e); } }); draws.forEach((_, n) => runDraw(n)); }
+  const schedule = () => { if (!queued) { queued = true; requestAnimationFrame(render); } };
+  for (const [id, url] of Object.entries(SRC)) {
+    d3.csv(url).then((rows) => { raw[id] = rows; state[id] = 'ok'; schedule(); }).catch((e) => { console.error(url, e); state[id] = 'error'; schedule(); });
+  }
+  let w = window.innerWidth;
+  window.addEventListener('resize', () => { if (window.innerWidth !== w) { w = window.innerWidth; schedule(); } });
+  setTimeout(schedule);
+  return {
+    data,
+    calc: (id, def) => { calcs[id] = def; },
+    draw: (name, fn) => { if (fn) draws.set(name, fn); else { cache = {}; runDraw(name); } },
+    onData: (fn) => { onDatas.push(fn); },
+    params: () => ({ ...params }),
+    setParams: (o) => { for (const [k, v] of Object.entries(o)) params[k] = (v === null || v === undefined) ? DEFAULTS[k] : v; schedule(); },
+    resetParams: () => { params = { ...DEFAULTS }; schedule(); },
+    setLink: () => {},
+    colors: ['var(--ce-navy)', 'var(--ce-light)']
+  };
+})();
+</script>
+<!--SCRIPTS-->
+</body>
+</html>

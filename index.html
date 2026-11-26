@@ -1,0 +1,566 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inconsistências nos Dados — Central das Emendas</title>
+<meta name="description" content="Painel de inconsistências nas bases de emendas parlamentares e documentos do Portal da Transparência.">
+<style>
+  :root {
+    --color-fg: #1c232b; --color-fg-muted: #5d6874; --color-bg: #ffffff; --color-panel: #f4f6f9; --color-border-line: #e2e6eb;
+    --cds-surface-popover: #ffffff; --cds-border: #d8dee6; --cds-shadow-popover: 0 6px 18px rgba(16, 30, 54, .14);
+    --page: #f3f5f8; color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --color-fg: #e6ebf1; --color-fg-muted: #9aa6b2; --color-bg: #18212b; --color-panel: #1f2a36; --color-border-line: #2c3846;
+      --cds-surface-popover: #1f2a36; --cds-border: #33414f; --cds-shadow-popover: 0 6px 18px rgba(0, 0, 0, .45);
+      --page: #0f151c; color-scheme: dark;
+    }
+  }
+  html, body { margin: 0; background: var(--page); color: var(--color-fg); }
+  body { padding: 20px max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px)); }
+  #dash-root { max-width: 1240px; margin: 0 auto; }
+  .dash-skeleton { color: transparent !important; background: var(--color-panel); border-radius: 4px; }
+</style>
+</head>
+<body>
+<div id="dash-root">
+<style>
+  /* Estilo dos painéis da Central das Emendas: cartões brancos com sombra suave, azul-marinho, números em fonte tipo DIN */
+  .ce {
+    --ce-navy: color-mix(in srgb, #034873 78%, var(--color-fg));
+    --ce-blue: color-mix(in srgb, #0D7BBF 85%, var(--color-fg));
+    --ce-light: color-mix(in srgb, #6394BF 85%, var(--color-fg));
+    --ce-line: color-mix(in srgb, #2B7BC0 45%, var(--color-bg));
+    --ce-card: var(--color-bg);
+    --ce-shadow: 0 1px 3px color-mix(in srgb, var(--color-fg) 10%, transparent), 0 4px 14px color-mix(in srgb, var(--color-fg) 8%, transparent);
+    --ce-num: "Bahnschrift", "DIN Alternate", "DIN Next", "D-DIN", "Roboto Condensed", "Arial Narrow", sans-serif;
+    --ce-text: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    display: flex; flex-direction: column; gap: 18px; font-family: var(--ce-text); color: var(--color-fg);
+  }
+  .ce p { margin: 0; }
+  .ce-version { text-align: right; font-style: italic; font-size: 11px; color: var(--ce-blue); }
+  .ce-title { font-family: var(--ce-num); font-weight: 600; font-size: 22px; color: var(--ce-navy); margin: 0; }
+
+  .ce-filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .ce-filter { background: var(--ce-card); border-radius: 8px; box-shadow: var(--ce-shadow); padding: 7px 10px 8px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .ce-filter label { font-size: 10px; color: var(--color-fg); }
+  .ce-filter select { appearance: none; -webkit-appearance: none; width: 100%; min-width: 0; font: inherit; font-size: 11px; color: var(--color-fg); background-color: transparent;
+    border: 0; border-bottom: 1px solid var(--color-border-line); padding: 3px 18px 3px 0; cursor: pointer; text-overflow: ellipsis;
+    background-image: linear-gradient(45deg, transparent 50%, var(--color-fg-muted) 50%), linear-gradient(135deg, var(--color-fg-muted) 50%, transparent 50%);
+    background-position: calc(100% - 8px) 55%, calc(100% - 4px) 55%; background-size: 4px 4px; background-repeat: no-repeat; }
+  .ce-filter select:focus-visible { outline: 2px solid var(--ce-blue); outline-offset: 2px; }
+  .ce-clear { align-self: flex-start; font: inherit; font-size: 10px; color: var(--color-fg); background: var(--ce-card); border: 1.5px solid var(--color-fg-muted); padding: 6px 8px; cursor: pointer; }
+  .ce-clear:hover { border-color: var(--color-fg); }
+  .ce-clear:focus-visible { outline: 2px solid var(--ce-blue); outline-offset: 2px; }
+
+  .ce-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; max-width: 980px; width: 100%; margin: 0 auto; }
+  .ce-kpi { background: var(--ce-card); border: 1px solid var(--ce-line); border-radius: 8px; box-shadow: var(--ce-shadow); padding: 8px 10px 10px; text-align: center; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .ce-kpi-label { font-family: var(--ce-num); font-weight: 600; font-size: 13px; }
+  .ce-kpi-value { font-family: var(--ce-num); font-size: 30px; line-height: 1.15; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ce-kpi-sub { font-size: 10.5px; color: var(--color-fg-muted); font-variant-numeric: tabular-nums; }
+
+  .ce-card { background: var(--ce-card); border-radius: 14px; box-shadow: var(--ce-shadow); padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .ce-card-title { font-family: var(--ce-num); font-weight: 600; font-size: 14px; text-align: center; margin: 0; text-wrap: balance; }
+  .ce-row2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 18px; }
+
+  .ce-tablewrap { overflow-x: auto; }
+  .ce-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .ce-table th { background: var(--ce-navy); color: var(--color-bg); font-weight: 600; text-align: left; padding: 6px 8px; white-space: nowrap; }
+  .ce-table td { padding: 5px 8px; border-bottom: 1px solid var(--color-border-line); }
+  .ce-table tbody tr:nth-child(even) td { background: color-mix(in srgb, #6394BF 8%, var(--ce-card)); }
+  .ce-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ce-table .code { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ce-pick { cursor: pointer; }
+  .ce-pick:hover td { background: color-mix(in srgb, #0D7BBF 12%, var(--ce-card)) !important; }
+  .ce-pick[aria-selected="true"] td { background: color-mix(in srgb, #0D7BBF 20%, var(--ce-card)) !important; font-weight: 600; }
+  .ce-pick:focus-visible { outline: 2px solid var(--ce-blue); outline-offset: -2px; }
+  .ce-dim { color: var(--color-fg-muted); }
+  .ce-empty { padding: 14px; color: var(--color-fg-muted); text-align: center; }
+  .ce-hint { font-size: 10.5px; color: var(--color-fg-muted); text-align: center; }
+  .ce-more { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
+  .ce-more .ce-hint { flex-basis: 100%; }
+
+  .ce-chart { position: relative; min-height: 250px; width: 100%; }
+  .ce-chart svg { display: block; width: 100%; overflow: visible; }
+  .ce-chart text { fill: var(--color-fg-muted); font-size: 9.5px; font-family: var(--ce-text); }
+  .ce-chart .lbl { fill: var(--color-fg); font-size: 9px; }
+  .ce-chart .domain { stroke: none; }
+  .ce-chart .tick line { stroke: none; }
+  .ce-legend { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; font-size: 10px; color: var(--color-fg-muted); }
+  .ce-legend span::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 4px; vertical-align: 0; background: var(--c); }
+  .ce-leg-e { --c: var(--ce-navy); }
+  .ce-leg-d { --c: var(--ce-light); }
+  .ce-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: 6px; padding: 6px 8px; font-size: 11px; line-height: 1.45; white-space: nowrap; z-index: 2; }
+
+  .ce-notes { font-size: 11px; color: var(--color-fg-muted); }
+  .ce-notes summary { cursor: pointer; }
+  .ce-notes ul { margin: 6px 0 0; padding-left: 1.1rem; line-height: 1.5; max-width: 90ch; }
+  @media (max-width: 520px) { .ce-kpi-value { font-size: 24px; } .ce-hide-sm { display: none; } }
+</style>
+
+<div class="ce">
+  <p class="ce-version">Painel de Inconsistências — Central das Emendas | Base: 23/11/2026 | Fonte: Portal da Transparência (CGU)</p>
+  <h1 class="ce-title" id="topo">Inconsistências nos Dados</h1>
+
+  <section class="ce-filters" id="filtros" aria-label="Filtros">
+    <div class="ce-filter"><label for="f-ano">Ano</label><select id="f-ano" data-draw="f-ano" data-source="totais"></select></div>
+    <div class="ce-filter"><label for="f-tipo">Tipo de Emenda</label><select id="f-tipo" data-draw="f-tipo" data-source="totais"></select></div>
+    <div class="ce-filter"><label for="f-uf">UF</label><select id="f-uf" data-draw="f-uf" data-source="totais"></select></div>
+    <div class="ce-filter"><label for="f-cat">Tipo de Problema</label>
+      <select id="f-cat">
+        <option value="">Todos</option>
+        <option value="Emendas × Documentos">Emendas × Documentos</option>
+        <option value="Valores">Valores</option>
+        <option value="Sem informação">Sem informação</option>
+        <option value="Coerência">Coerência</option>
+        <option value="Duplicidade e formato">Duplicidade e formato</option>
+      </select></div>
+    <div class="ce-filter"><label for="f-verif">Verificação</label><select id="f-verif" data-draw="f-verif" data-source="verificacoes"></select></div>
+  </section>
+  <button type="button" class="ce-clear" id="f-limpar">Limpar todas as segmentações de dados</button>
+
+  <section class="ce-kpis" id="numeros" aria-label="Grandes números">
+    <div class="ce-kpi" id="kpi-c01">
+      <span class="ce-kpi-label">Empenhado ≠ Documentos</span>
+      <span class="ce-kpi-value" data-draw="k-c01n" data-source="kpi" data-field="c01_n" data-row="0">—</span>
+      <span class="ce-kpi-sub">emendas · dif. <span data-draw="k-c01v" data-source="kpi" data-field="c01_v" data-row="0">—</span></span>
+    </div>
+    <div class="ce-kpi" id="kpi-pago">
+      <span class="ce-kpi-label">Pago &gt; Empenhado</span>
+      <span class="ce-kpi-value" data-draw="k-pagon" data-source="kpi" data-field="pago_n" data-row="0">—</span>
+      <span class="ce-kpi-sub">emendas · + <span data-draw="k-v07" data-source="kpi" data-field="v07_n" data-row="0">—</span> nos documentos</span>
+    </div>
+    <div class="ce-kpi" id="kpi-semcod">
+      <span class="ce-kpi-label">Sem Código de Emenda</span>
+      <span class="ce-kpi-value" data-draw="k-semv" data-source="kpi" data-field="sem_codigo_v" data-row="0">—</span>
+      <span class="ce-kpi-sub"><span data-draw="k-s05" data-source="kpi" data-field="s05_n" data-row="0">—</span> documentos · <span data-draw="k-s01" data-source="kpi" data-field="s01_n" data-row="0">—</span> emendas</span>
+    </div>
+    <div class="ce-kpi" id="kpi-dup">
+      <span class="ce-kpi-label">Linhas Duplicadas</span>
+      <span class="ce-kpi-value" data-draw="k-dupn" data-source="kpi" data-field="d01_n" data-row="0">—</span>
+      <span class="ce-kpi-sub">documentos · <span data-draw="k-dupv" data-source="kpi" data-field="d01_v" data-row="0">—</span> a mais</span>
+    </div>
+  </section>
+
+  <section class="ce-card" id="verificacoes">
+    <h2 class="ce-card-title">Ocorrências por Verificação</h2>
+    <div class="ce-tablewrap">
+      <table class="ce-table" id="tabela-verificacoes" data-source="resumo" data-row-key="verificacao">
+        <thead><tr>
+          <th data-field="verificacao" class="ce-hide-sm">Cód.</th>
+          <th data-field="nome">Verificação</th>
+          <th data-field="grao" class="ce-hide-sm">Base</th>
+          <th data-field="ocorrencias" class="num">Ocorrências</th>
+          <th data-field="pct" class="num">% da Base</th>
+          <th data-field="valor" class="num">Valor Afetado</th>
+        </tr></thead>
+        <tbody data-draw="resumo"></tbody>
+      </table>
+    </div>
+    <p class="ce-hint">Clique numa verificação para ver os casos e a evolução por ano.</p>
+  </section>
+
+  <div class="ce-row2">
+    <section class="ce-card" id="anual">
+      <h2 class="ce-card-title">Valor Empenhado: Emendas × Documentos ao Longo do Tempo</h2>
+      <div class="ce-chart" id="grafico-anual" data-draw="anual" data-source="anual" role="img" aria-label="Valor empenhado por ano na base de emendas e na base de documentos"></div>
+      <div class="ce-legend"><span class="ce-leg-e">Base de Emendas</span><span class="ce-leg-d">Base de Documentos</span></div>
+    </section>
+    <section class="ce-card" id="evolucao">
+      <h2 class="ce-card-title">Ocorrências por Ano: <span data-draw="evo-titulo">—</span></h2>
+      <div class="ce-chart" id="grafico-evolucao" data-draw="evolucao" data-source="evolucao" role="img" aria-label="Ocorrências por ano da verificação selecionada"></div>
+    </section>
+  </div>
+
+  <section class="ce-card" id="casos">
+    <h2 class="ce-card-title">Maiores Casos: <span data-draw="casos-titulo">—</span></h2>
+    <div class="ce-tablewrap">
+      <table class="ce-table" id="tabela-casos" data-source="casos_sel" data-row-key="pos">
+        <thead><tr>
+          <th data-field="pos" class="num">#</th>
+          <th data-field="chave">Cód. Emenda / Documento</th>
+          <th data-field="ano" class="num">Ano</th>
+          <th data-field="autor">Autor</th>
+          <th data-field="uf" class="ce-hide-sm">UF</th>
+          <th data-field="valor_a" class="num" data-draw="th-a">—</th>
+          <th data-field="valor_b" class="num" data-draw="th-b">—</th>
+          <th data-field="valor" class="num">Valor Afetado</th>
+        </tr></thead>
+        <tbody data-draw="casos"></tbody>
+      </table>
+    </div>
+    <div class="ce-more">
+      <span class="ce-hint" data-draw="casos-cont">—</span>
+      <button type="button" class="ce-clear" id="casos-mais" hidden>Mostrar mais 25 linhas</button>
+      <button type="button" class="ce-clear" id="casos-todas" hidden>Mostrar todas</button>
+      <button type="button" class="ce-clear" id="casos-menos" hidden>Mostrar menos</button>
+    </div>
+  </section>
+
+  <details class="ce-notes" id="notas">
+    <summary>Como as verificações foram feitas</summary>
+    <ul data-read lang="pt-BR">
+      <li>Base de emendas: arquivo único de Emendas Parlamentares (uma linha por emenda). Base de documentos: documentos de empenho, liquidação e pagamento das emendas.</li>
+      <li>Os cruzamentos ligam as bases pelo código da emenda; códigos S/I ficam de fora e entram em "Sem informação". Diferenças de até R$ 1 são ignoradas.</li>
+      <li>O pago da emenda é comparado como pago no exercício + RAP pago. % da base usa o total de emendas ou de documentos nos filtros.</li>
+      <li>"Sem município" e "sem UF" incluem emendas de gasto nacional ou estadual. Função, subfunção e ação "MULTIPLO" não contam como divergência e têm verificação própria.</li>
+      <li>O dígito verificador de 66.964 CNPJs de favorecidos foi testado: nenhum inválido.</li>
+      <li>Ano e UF seguem cada base: da emenda nas verificações de emenda; do local de gasto nas de documento. Casos: até 50 de maior valor por verificação e ano.</li>
+      <li>Liquidações aparecem sem valor porque a base de documentos não traz o valor liquidado; o liquidado só existe no arquivo de emendas.</li>
+    </ul>
+  </details>
+</div>
+
+
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script>
+/* Carregador mínimo que imita a API do painel: lê os CSVs da pasta data/, calcula e redesenha a cada filtro. */
+window.dash = (() => {
+  const SRC = { verificacoes: 'data/verificacoes.csv', agregado: 'data/agregado.csv', casos: 'data/casos.csv', totais: 'data/totais.csv' };
+  const DEFAULTS = { ano: '', tipo: '', uf: '', cat: '', verif: 'C01' };
+  let params = { ...DEFAULTS };
+  const raw = {}, state = {}, calcs = {}, draws = new Map(), onDatas = [];
+  let cache = {}, queued = false;
+  function data(id) {
+    if (SRC[id]) return state[id] === 'ok' ? { status: 'ok', data: raw[id], columns: raw[id].columns } : { status: state[id] || 'loading', data: [] };
+    if (calcs[id]) {
+      if (id in cache) return cache[id];
+      const ins = calcs[id].inputs.map(data);
+      let r;
+      if (ins.some((i) => i.status === 'error')) r = { status: 'error', data: null };
+      else if (ins.some((i) => i.status !== 'ok')) r = { status: 'loading', data: null };
+      else { try { r = { status: 'ok', data: calcs[id].fn(...ins.map((i) => i.data)) }; } catch (e) { console.error(id, e); r = { status: 'error', data: null }; } }
+      return (cache[id] = r);
+    }
+    return { status: 'missing', data: [] };
+  }
+  const runDraw = (name) => { const fn = draws.get(name); if (fn) document.querySelectorAll(`[data-draw="${name}"]`).forEach((el) => { try { fn(el); } catch (e) { console.error(name, e); } }); };
+  function render() { queued = false; cache = {}; onDatas.forEach((f) => { try { f(); } catch (e) { console.error(e); } }); draws.forEach((_, n) => runDraw(n)); }
+  const schedule = () => { if (!queued) { queued = true; requestAnimationFrame(render); } };
+  for (const [id, url] of Object.entries(SRC)) {
+    d3.csv(url).then((rows) => { raw[id] = rows; state[id] = 'ok'; schedule(); }).catch((e) => { console.error(url, e); state[id] = 'error'; schedule(); });
+  }
+  let w = window.innerWidth;
+  window.addEventListener('resize', () => { if (window.innerWidth !== w) { w = window.innerWidth; schedule(); } });
+  setTimeout(schedule);
+  return {
+    data,
+    calc: (id, def) => { calcs[id] = def; },
+    draw: (name, fn) => { if (fn) draws.set(name, fn); else { cache = {}; runDraw(name); } },
+    onData: (fn) => { onDatas.push(fn); },
+    params: () => ({ ...params }),
+    setParams: (o) => { for (const [k, v] of Object.entries(o)) params[k] = (v === null || v === undefined) ? DEFAULTS[k] : v; schedule(); },
+    resetParams: () => { params = { ...DEFAULTS }; schedule(); },
+    setLink: () => {},
+    colors: ['var(--ce-navy)', 'var(--ce-light)']
+  };
+})();
+</script>
+<script>
+(() => {
+  const L = d3.formatLocale({ decimal: ',', thousands: '.', grouping: [3], currency: ['R$ ', ''] });
+  const fInt = L.format(',d');
+  const fPct = (v) => (v == null || !isFinite(v)) ? '—' : (v > 0 && v < 0.0005 ? '<0,1%' : L.format('.1%')(v));
+  const fBRL = L.format('$,.2f');
+  function fMoney(v) {
+    if (v == null || !isFinite(v)) return '—';
+    const a = Math.abs(v), s = v < 0 ? '−' : '';
+    if (a >= 1e9) return s + 'R$ ' + L.format(',.2f')(a / 1e9) + ' Bi';
+    if (a >= 1e6) return s + 'R$ ' + L.format(',.1f')(a / 1e6) + ' Mi';
+    if (a >= 1e3) return s + 'R$ ' + L.format(',.0f')(a / 1e3) + ' Mil';
+    return s + 'R$ ' + L.format(',.0f')(a);
+  }
+  window.ceFmt = { fInt, fPct, fBRL, fMoney };
+  window.ceP = () => { const p = dash.params(); return { ano: p.ano || '', tipo: p.tipo || '', uf: p.uf || '', cat: p.cat || '', verif: p.verif || 'C01' }; };
+
+  dash.calc('base', {
+    title: 'Totais da base no filtro',
+    description: 'Registros, empenhado e pago de cada base, nos filtros de ano, tipo e UF.',
+    inputs: ['totais'],
+    fn: (totais) => {
+      const p = dash.params(); const ok = (r) => (!p.ano || String(r.ano) === p.ano) && (!p.tipo || r.tipo === p.tipo) && (!p.uf || r.uf === p.uf);
+      const out = { Emendas: { base: 'Emendas', registros: 0, empenhado: 0, pago: 0 }, Documentos: { base: 'Documentos', registros: 0, empenhado: 0, pago: 0 } };
+      for (const r of totais) if (ok(r) && out[r.base]) { out[r.base].registros += +r.registros; out[r.base].empenhado += +r.empenhado; out[r.base].pago += +r.pago; }
+      return [out.Emendas, out.Documentos];
+    }
+  });
+
+  dash.calc('resumo', {
+    title: 'Ocorrências por verificação',
+    description: 'Ocorrências e valor afetado de cada verificação nos filtros, com a parcela da base atingida.',
+    inputs: ['verificacoes', 'agregado', 'base'],
+    fn: (verificacoes, agregado, base) => {
+      const p = dash.params(); const ok = (r) => (!p.ano || String(r.ano) === p.ano) && (!p.tipo || r.tipo === p.tipo) && (!p.uf || r.uf === p.uf);
+      const tot = {}; for (const r of agregado) if (ok(r)) { const t = tot[r.verificacao] || (tot[r.verificacao] = { n: 0, v: 0 }); t.n += +r.ocorrencias; t.v += +r.valor; }
+      const den = { Emenda: base[0] ? base[0].registros : 0, Documento: base[1] ? base[1].registros : 0 };
+      return verificacoes
+        .filter((m) => !p.cat || m.categoria === p.cat)
+        .map((m) => { const t = tot[m.verificacao] || { n: 0, v: 0 }; return { verificacao: m.verificacao, ordem: +m.ordem, nome: m.nome, categoria: m.categoria, grao: m.grao, valor_significa: m.valor_significa, ocorrencias: t.n, pct: den[m.grao] ? t.n / den[m.grao] : null, valor: Math.round(t.v * 100) / 100 }; })
+        .sort((a, b) => a.ordem - b.ordem);
+    }
+  });
+
+  dash.calc('kpi', {
+    title: 'Grandes números',
+    description: 'Empenhado divergente, pago acima do empenhado, valores sem código e linhas duplicadas, nos filtros.',
+    inputs: ['agregado', 'base'],
+    fn: (agregado, base) => {
+      const p = dash.params(); const ok = (r) => (!p.ano || String(r.ano) === p.ano) && (!p.tipo || r.tipo === p.tipo) && (!p.uf || r.uf === p.uf);
+      const s = {}; for (const r of agregado) if (ok(r)) { const t = s[r.verificacao] || (s[r.verificacao] = { n: 0, v: 0 }); t.n += +r.ocorrencias; t.v += +r.valor; }
+      const g = (id) => s[id] || { n: 0, v: 0 };
+      const emendas = base[0] ? base[0].registros : 0;
+      return [{
+        c01_n: g('C01').n, c01_v: Math.round(g('C01').v), c01_pct: emendas ? g('C01').n / emendas : null,
+        pago_n: g('V02').n, pago_v: Math.round(g('V02').v + g('V07').v), v07_n: g('V07').n,
+        s01_n: g('S01').n, s05_n: g('S05').n, sem_codigo_v: Math.round(g('S01').v + g('S05').v),
+        d01_n: g('D01').n, d01_v: Math.round(g('D01').v)
+      }];
+    }
+  });
+
+  dash.calc('casos_sel', {
+    title: 'Maiores casos da verificação selecionada',
+    description: 'Casos de maior valor da verificação escolhida, nos filtros.',
+    inputs: ['casos'],
+    fn: (casos) => {
+      const p = dash.params(); const v = p.verif || 'C01';
+      return casos
+        .filter((r) => r.verificacao === v && (!p.ano || String(r.ano) === p.ano) && (!p.tipo || r.tipo === p.tipo) && (!p.uf || r.uf === p.uf))
+        .sort((a, b) => Math.abs(+b.valor) - Math.abs(+a.valor))
+        .map((r, i) => ({ pos: i + 1, chave: r.chave, ano: +r.ano, autor: r.autor, uf: r.uf, tipo: r.tipo, detalhe: r.detalhe, valor_a: r.valor_a === null || r.valor_a === '' ? null : +r.valor_a, valor_b: r.valor_b === null || r.valor_b === '' ? null : +r.valor_b, valor: +r.valor }));
+    }
+  });
+
+  dash.calc('anual', {
+    title: 'Empenhado por ano nas duas bases',
+    description: 'Soma do empenhado por ano na base de emendas e na de documentos, nos filtros de tipo e UF.',
+    inputs: ['totais'],
+    fn: (totais) => {
+      const p = dash.params(); const m = new Map();
+      for (const r of totais) {
+        if ((p.tipo && r.tipo !== p.tipo) || (p.uf && r.uf !== p.uf)) continue;
+        const a = +r.ano; const o = m.get(a) || { ano: a, emendas: 0, documentos: 0 };
+        if (r.base === 'Emendas') o.emendas += +r.empenhado; else o.documentos += +r.empenhado;
+        m.set(a, o);
+      }
+      return [...m.values()].sort((a, b) => a.ano - b.ano).map((o) => ({ ano: o.ano, emendas: Math.round(o.emendas), documentos: Math.round(o.documentos), diferenca: Math.round(o.documentos - o.emendas) }));
+    }
+  });
+
+  dash.calc('evolucao', {
+    title: 'Ocorrências por ano da verificação selecionada',
+    description: 'Ocorrências e valor por ano da verificação escolhida, nos filtros de tipo e UF.',
+    inputs: ['agregado'],
+    fn: (agregado) => {
+      const p = dash.params(); const v = p.verif || 'C01'; const m = new Map();
+      for (const r of agregado) {
+        if (r.verificacao !== v || (p.tipo && r.tipo !== p.tipo) || (p.uf && r.uf !== p.uf)) continue;
+        const a = +r.ano; const o = m.get(a) || { ano: a, ocorrencias: 0, valor: 0 }; o.ocorrencias += +r.ocorrencias; o.valor += +r.valor; m.set(a, o);
+      }
+      return [...m.values()].sort((a, b) => a.ano - b.ano).map((o) => ({ ano: o.ano, ocorrencias: o.ocorrencias, valor: Math.round(o.valor) }));
+    }
+  });
+})();
+</script>
+<script>
+(() => {
+  const { fInt, fPct, fMoney, fBRL } = window.ceFmt;
+  const P = window.ceP;
+  const kpiDraw = (name, field, fmt) => dash.draw(name, (el) => {
+    const k = dash.data('kpi');
+    el.classList.toggle('dash-skeleton', k.status === 'loading');
+    if (k.status !== 'ok' || !k.data || !k.data[0]) { el.textContent = k.status === 'error' ? 'erro' : '—'; return; }
+    el.textContent = fmt(k.data[0][field]);
+  });
+  kpiDraw('k-c01n', 'c01_n', fInt);
+  kpiDraw('k-c01v', 'c01_v', fMoney);
+  kpiDraw('k-pagon', 'pago_n', fInt);
+  kpiDraw('k-v07', 'v07_n', fInt);
+  kpiDraw('k-semv', 'sem_codigo_v', fMoney);
+  kpiDraw('k-s01', 's01_n', fInt);
+  kpiDraw('k-s05', 's05_n', fInt);
+  kpiDraw('k-dupn', 'd01_n', fInt);
+  kpiDraw('k-dupv', 'd01_v', fMoney);
+
+  // filtros
+  const filterDraw = (name, key, values) => dash.draw(name, (sel) => {
+    const t = dash.data('totais');
+    const opts = t.status === 'ok' ? values(t.data) : [];
+    sel.replaceChildren(new Option('Todos', ''), ...opts.map((v) => new Option(v, v)));
+    sel.value = P()[key];
+    sel.onchange = () => dash.setParams({ [key]: sel.value || null });
+  });
+  const uniq = (rows, k) => [...new Set(rows.map((r) => String(r[k])))];
+  filterDraw('f-ano', 'ano', (rows) => uniq(rows, 'ano').sort());
+  filterDraw('f-tipo', 'tipo', (rows) => uniq(rows, 'tipo').sort((a, b) => a.localeCompare(b, 'pt-BR')));
+  filterDraw('f-uf', 'uf', (rows) => uniq(rows, 'uf').sort((a, b) => (a.length > 2) - (b.length > 2) || a.localeCompare(b, 'pt-BR')));
+
+  dash.draw('f-verif', (sel) => {
+    const v = dash.data('verificacoes'); const p = P();
+    const list = v.status === 'ok' ? v.data.filter((m) => !p.cat || m.categoria === p.cat) : [];
+    sel.replaceChildren(...list.map((m) => new Option(m.verificacao + ' · ' + m.nome, m.verificacao)));
+    if (!list.length) sel.append(new Option('—', ''));
+    sel.value = p.verif;
+    sel.onchange = () => dash.setParams({ verif: sel.value || null });
+  });
+
+  const firstOfCat = (cat) => { const v = dash.data('verificacoes'); const f = v.status === 'ok' ? v.data.find((m) => !cat || m.categoria === cat) : null; return f ? f.verificacao : 'C01'; };
+  document.querySelectorAll('#f-cat').forEach((sel) => sel.addEventListener('change', () => {
+    const cat = sel.value || null; const cur = P().verif;
+    const v = dash.data('verificacoes'); const m = v.status === 'ok' ? v.data.find((x) => x.verificacao === cur) : null;
+    dash.setParams({ cat, verif: (!cat || (m && m.categoria === cat)) ? cur : firstOfCat(cat) });
+  }));
+  document.querySelectorAll('#f-limpar').forEach((b) => b.addEventListener('click', () => dash.setParams({ ano: null, tipo: null, uf: null, cat: null, verif: null })));
+  dash.onData(() => { const p = P(); document.querySelectorAll('#f-cat').forEach((s) => { if (document.activeElement !== s) s.value = p.cat; }); });
+
+  const msgRow = (tb, cols, t) => { const td = document.createElement('td'); td.colSpan = cols; td.className = 'ce-empty'; td.textContent = t; const tr = document.createElement('tr'); tr.append(td); tb.replaceChildren(tr); };
+
+  dash.draw('resumo', (tb) => {
+    const r = dash.data('resumo');
+    if (r.status !== 'ok' || !Array.isArray(r.data)) return msgRow(tb, 6, r.status === 'error' ? 'Não foi possível carregar as verificações.' : 'Carregando…');
+    if (!r.data.length) return msgRow(tb, 6, 'Nenhuma verificação neste tipo de problema.');
+    const sel = P().verif;
+    tb.replaceChildren(...r.data.map((d) => {
+      const tr = document.createElement('tr'); tr.className = 'ce-pick'; tr.tabIndex = 0;
+      tr.dataset.key = d.verificacao; tr.setAttribute('aria-selected', String(d.verificacao === sel));
+      const pick = () => dash.setParams({ verif: d.verificacao });
+      tr.addEventListener('click', pick);
+      tr.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
+      const zero = !d.ocorrencias;
+      const cells = [
+        [d.verificacao, 'code ce-hide-sm ce-dim'], [d.nome, ''], [d.grao, 'ce-hide-sm'],
+        [fInt(d.ocorrencias), 'num' + (zero ? ' ce-dim' : '')], [fPct(d.pct), 'num' + (zero ? ' ce-dim' : '')],
+        [d.valor_significa === '—' ? '—' : fMoney(d.valor), 'num' + (zero ? ' ce-dim' : '')]
+      ];
+      for (const [t, c] of cells) { const td = document.createElement('td'); if (c) td.className = c; td.textContent = t; tr.append(td); }
+      return tr;
+    }));
+  });
+
+  const selMeta = () => { const v = dash.data('verificacoes'); const id = P().verif; return v.status === 'ok' ? v.data.find((m) => m.verificacao === id) : null; };
+  dash.draw('casos-titulo', (el) => { const m = selMeta(); el.textContent = m ? m.nome : '—'; });
+  dash.draw('evo-titulo', (el) => { const m = selMeta(); el.textContent = m ? m.nome : '—'; });
+  const labels = (m) => !m ? ['Valor A', 'Valor B'] : (m.categoria === 'Emendas × Documentos' && m.grao === 'Emenda' ? ['Valor Emenda', 'Valor Documentos'] : ['Empenhado', 'Pago']);
+  dash.draw('th-a', (el) => { el.textContent = labels(selMeta())[0]; });
+  dash.draw('th-b', (el) => { el.textContent = labels(selMeta())[1]; });
+
+  // quantas linhas de casos aparecem; volta a 25 quando a verificação ou um filtro muda
+  const STEP = 25; let limit = STEP, limitKey = '';
+  const keyNow = () => { const p = P(); return [p.verif, p.ano, p.tipo, p.uf].join('|'); };
+  const total = () => { const c = dash.data('casos_sel'); return c.status === 'ok' && Array.isArray(c.data) ? c.data.length : 0; };
+  const syncLimit = () => { const k = keyNow(); if (k !== limitKey) { limitKey = k; limit = STEP; } };
+  const setButtons = () => {
+    const n = total(), shown = Math.min(limit, n);
+    document.querySelectorAll('#casos-mais').forEach((b) => { b.hidden = shown >= n; });
+    document.querySelectorAll('#casos-todas').forEach((b) => { b.hidden = n - shown <= STEP; });
+    document.querySelectorAll('#casos-menos').forEach((b) => { b.hidden = shown <= STEP; });
+  };
+  const redraw = () => { dash.draw('casos'); dash.draw('casos-cont'); setButtons(); };
+  document.querySelectorAll('#casos-mais').forEach((b) => b.addEventListener('click', () => { limit += STEP; redraw(); }));
+  document.querySelectorAll('#casos-todas').forEach((b) => b.addEventListener('click', () => { limit = total(); redraw(); }));
+  document.querySelectorAll('#casos-menos').forEach((b) => b.addEventListener('click', () => { limit = STEP; redraw(); }));
+  dash.onData(() => { syncLimit(); setButtons(); });
+  dash.draw('casos-cont', (el) => {
+    syncLimit(); const n = total();
+    el.textContent = n ? 'Mostrando ' + fInt(Math.min(limit, n)) + ' de ' + fInt(n) + ' casos' : '';
+  });
+
+  dash.draw('casos', (tb) => {
+    syncLimit();
+    const c = dash.data('casos_sel');
+    if (c.status !== 'ok' || !Array.isArray(c.data)) return msgRow(tb, 8, c.status === 'error' ? 'Não foi possível carregar os casos.' : 'Carregando…');
+    if (!c.data.length) return msgRow(tb, 8, 'Nenhum caso desta verificação nos filtros atuais.');
+    const money = (v) => v == null ? '—' : fBRL(v);
+    tb.replaceChildren(...c.data.slice(0, limit).map((d) => {
+      const tr = document.createElement('tr'); tr.dataset.key = String(d.pos);
+      const cells = [[d.pos, 'num ce-dim'], [d.chave, 'code'], [d.ano, 'num'], [d.autor || '—', ''], [d.uf, 'ce-hide-sm'], [money(d.valor_a), 'num'], [money(d.valor_b), 'num'], [money(d.valor), 'num']];
+      for (const [t, cls] of cells) { const td = document.createElement('td'); if (cls) td.className = cls; td.textContent = String(t); tr.append(td); }
+      return tr;
+    }));
+  });
+})();
+</script>
+<script>
+(() => {
+  const { fInt, fMoney } = window.ceFmt;
+  const short = (v) => {
+    const a = Math.abs(v);
+    if (a >= 1e9) return 'R$ ' + (v / 1e9).toFixed(2).replace('.', ',') + ' Bi';
+    if (a >= 1e6) return 'R$ ' + (v / 1e6).toFixed(1).replace('.', ',') + ' Mi';
+    return fMoney(v);
+  };
+  function frame(el) {
+    const w = Math.max(280, el.clientWidth || 0), h = 250;
+    el.replaceChildren();
+    const svg = d3.select(el).append('svg').attr('viewBox', `0 0 ${w} ${h}`).attr('height', h);
+    const tip = d3.select(el).append('div').attr('class', 'ce-tip').attr('hidden', '');
+    return { w, h, svg, tip };
+  }
+  function showTip(el, tip, event, lines) {
+    tip.attr('hidden', null).html('');
+    lines.forEach((t, i) => { const d = tip.append('div'); if (i === 0) d.append('b').text(t); else d.text(t); });
+    const r = el.getBoundingClientRect(); const tw = tip.node().offsetWidth;
+    let x = event.clientX - r.left + 12; if (x + tw > r.width) x = Math.max(0, event.clientX - r.left - tw - 12);
+    tip.style('left', x + 'px').style('top', Math.max(0, event.clientY - r.top - 10) + 'px');
+  }
+  function ready(el, s, emptyMsg) {
+    if (s.status === 'ok' && Array.isArray(s.data) && s.data.length) return true;
+    el.replaceChildren(); const p = document.createElement('p'); p.className = 'ce-empty';
+    p.textContent = s.status === 'error' ? 'Não foi possível carregar o gráfico.' : (s.status === 'ok' ? emptyMsg : 'Carregando…');
+    el.append(p); return false;
+  }
+  const NAVY = 'var(--ce-navy)', LIGHT = 'var(--ce-light)';
+
+  dash.draw('anual', (el) => {
+    const s = dash.data('anual'); if (!ready(el, s, 'Sem dados para este filtro.')) return;
+    const data = s.data; const ano = window.ceP().ano;
+    const { w, h, svg, tip } = frame(el);
+    const m = { t: 18, r: 16, b: 22, l: 52 };
+    const x = d3.scalePoint(data.map((d) => d.ano), [m.l, w - m.r]).padding(0.25);
+    const y = d3.scaleLinear([0, d3.max(data, (d) => Math.max(d.emendas, d.documentos)) || 1], [h - m.b, m.t]).nice();
+    const yFmt = (v) => v >= 1e9 ? 'R$ ' + (v / 1e9).toFixed(1).replace('.', ',') + ' Bi' : (v >= 1e6 ? 'R$ ' + Math.round(v / 1e6) + ' Mi' : 'R$ 0');
+    svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(3).tickFormat(yFmt));
+    const step = Math.ceil(data.length / Math.max(2, Math.floor((w - m.l) / 38)));
+    svg.append('g').attr('transform', `translate(0,${h - m.b})`).call(d3.axisBottom(x).tickValues(data.map((d) => d.ano).filter((_, i) => i % step === 0)).tickFormat(String));
+    if (ano && x(+ano) != null) svg.append('rect').attr('x', x(+ano) - x.step() / 2).attr('width', x.step()).attr('y', m.t - 6).attr('height', h - m.b - m.t + 6).attr('rx', 4).style('fill', 'color-mix(in srgb, #0D7BBF 10%, transparent)');
+    const series = [['emendas', NAVY], ['documentos', LIGHT]];
+    for (const [k, c] of series) {
+      svg.append('path').datum(data).attr('d', d3.line((d) => x(d.ano), (d) => y(d[k]))).style('fill', 'none').style('stroke', c).style('stroke-width', 2);
+      svg.append('g').selectAll('circle').data(data).join('circle').attr('cx', (d) => x(d.ano)).attr('cy', (d) => y(d[k])).attr('r', 3).style('fill', c);
+    }
+    if (x.step() >= 44) {
+      const g = svg.append('g');
+      for (const d of data) {
+        const hi = d.documentos >= d.emendas ? 'documentos' : 'emendas', lo = hi === 'emendas' ? 'documentos' : 'emendas';
+        g.append('text').attr('class', 'lbl').attr('x', x(d.ano)).attr('y', y(d[hi]) - 7).attr('text-anchor', 'middle').text(short(d[hi]));
+        g.append('text').attr('class', 'lbl').attr('x', x(d.ano)).attr('y', y(d[lo]) + 13).attr('text-anchor', 'middle').text(short(d[lo]));
+      }
+    }
+    svg.append('g').selectAll('rect').data(data).join('rect').attr('x', (d) => x(d.ano) - x.step() / 2).attr('width', x.step()).attr('y', m.t).attr('height', h - m.b - m.t).style('fill', 'transparent')
+      .on('pointermove', (event, d) => showTip(el, tip, event, [String(d.ano), 'Emendas: ' + fMoney(d.emendas), 'Documentos: ' + fMoney(d.documentos), 'Diferença: ' + fMoney(d.diferenca)]))
+      .on('pointerleave', () => tip.attr('hidden', ''));
+  });
+
+  dash.draw('evolucao', (el) => {
+    const s = dash.data('evolucao'); if (!ready(el, s, 'Nenhuma ocorrência desta verificação nos filtros de tipo e UF.')) return;
+    const data = s.data; const ano = window.ceP().ano;
+    const { w, h, svg, tip } = frame(el);
+    const m = { t: 18, r: 6, b: 22, l: 6 };
+    const x = d3.scaleBand(data.map((d) => d.ano), [m.l, w - m.r]).padding(0.22);
+    const y = d3.scaleLinear([0, d3.max(data, (d) => d.ocorrencias) || 1], [h - m.b, m.t]);
+    svg.append('g').attr('transform', `translate(0,${h - m.b})`).call(d3.axisBottom(x).tickFormat((a, i) => (data.length > 8 && x.bandwidth() < 22 && i % 2) ? '' : String(a)));
+    svg.append('g').selectAll('rect').data(data).join('rect')
+      .attr('x', (d) => x(d.ano)).attr('width', x.bandwidth()).attr('y', (d) => y(d.ocorrencias)).attr('height', (d) => Math.max(0, h - m.b - y(d.ocorrencias)))
+      .style('fill', (d) => (ano && String(d.ano) !== ano) ? 'color-mix(in srgb, #6394BF 35%, transparent)' : NAVY)
+      .on('pointermove', (event, d) => showTip(el, tip, event, [String(d.ano), fInt(d.ocorrencias) + ' ocorrências', fMoney(d.valor)]))
+      .on('pointerleave', () => tip.attr('hidden', ''));
+    const lbl = (v) => v >= 1e6 ? (v / 1e6).toFixed(2).replace('.', ',') + ' Mi' : v >= 1e4 ? (v / 1e3).toFixed(1).replace('.', ',') + ' Mil' : fInt(v);
+    if (x.bandwidth() > 24) svg.append('g').selectAll('text').data(data).join('text').attr('class', 'lbl').attr('x', (d) => x(d.ano) + x.bandwidth() / 2).attr('y', (d) => y(d.ocorrencias) - 4).attr('text-anchor', 'middle').text((d) => lbl(d.ocorrencias));
+  });
+})();
+</script>
+</body>
+</html>
