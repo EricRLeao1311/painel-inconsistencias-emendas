@@ -15,6 +15,6 @@ shell = open(os.path.join(HERE, "shell_standalone.html"), encoding="utf8").read(
 html = shell.replace("<!--PAGE-->", body).replace("<!--SCRIPTS-->", scripts)
 os.makedirs(os.path.join(repo, "data"), exist_ok=True)
 open(os.path.join(repo, "index.html"), "w", encoding="utf8", newline="\n").write(html)
-for f in ("verificacoes.csv", "agregado.csv", "casos.csv", "totais.csv"):
+for f in ("verificacoes.csv", "agregado.csv", "casos.csv", "totais.csv", "dicionario.csv", "sobreposicao.csv"):
     shutil.copy(os.path.join(HERE, "saida", f), os.path.join(repo, "data", f))
 print("ok:", os.path.join(repo, "index.html"), len(html))

@@ -93,8 +93,8 @@ print(f"CNPJs distintos: {len(cnpjs):,}  inválidos: {len(bad):,}")
 # O SQL devolve: ano, tipo, uf, chave, autor, detalhe, valor_a, valor_b, valor (valor = R$ afetado)
 # ---------------------------------------------------------------------------
 TOL = 1.0
-EM = "ano, tipo, uf, codigo_emenda chave, nome_autor autor"
-DOC = "ano, tipo, uf, documento chave, nome_autor autor"
+EM = "ano, tipo, uf, nome_funcao funcao, codigo_emenda emenda, codigo_emenda chave, nome_autor autor"
+DOC = "ano, tipo, uf, nome_funcao funcao, codigo_emenda emenda, documento chave, nome_autor autor"
 checks = [
  ("C01", "Emendas × Documentos", "Emenda", "Empenhado da emenda diferente da soma dos empenhos",
   "Valor empenhado no arquivo de emendas não bate com a soma do empenhado nos documentos da mesma emenda (tolerância R$ 1).",
@@ -252,26 +252,46 @@ checks = [
 ]
 
 meta, aggs, cases = [], [], []
+x("CREATE TABLE flags (verificacao VARCHAR, emenda VARCHAR)")
 for i, (cid, cat, grao, nome, desc, rot, sql) in enumerate(checks, 1):
     x(f"CREATE OR REPLACE TEMP TABLE t AS {sql}")
     n, v = x("SELECT count(*), coalesce(sum(v),0) FROM t").fetchone()
     print(f"{cid} {nome[:55]:55s} {n:>10,}  R$ {v/1e9:10.3f} bi")
     meta.append((cid, i, cat, grao, nome, desc, rot))
-    aggs.append(f"SELECT '{cid}' verificacao, ano, tipo, uf, count(*)::BIGINT ocorrencias, round(coalesce(sum(v),0),2) valor FROM t GROUP BY ALL")
+    aggs.append(f"SELECT '{cid}' verificacao, ano, tipo, uf, funcao, autor, count(*)::BIGINT ocorrencias, round(coalesce(sum(v),0),2) valor FROM t GROUP BY ALL")
+    x(f"INSERT INTO flags SELECT DISTINCT '{cid}', emenda FROM t WHERE emenda <> 'S/I'")
     x(f"CREATE OR REPLACE TABLE agg_{cid} AS {aggs[-1]}")
-    x(f"""CREATE OR REPLACE TABLE cas_{cid} AS SELECT '{cid}' verificacao, ano, tipo, uf, chave, autor, detalhe,
+    x(f"""CREATE OR REPLACE TABLE cas_{cid} AS SELECT '{cid}' verificacao, ano, tipo, uf, funcao, chave, autor, detalhe,
           round(a,2) valor_a, round(b,2) valor_b, round(v,2) valor
           FROM (SELECT *, row_number() OVER (PARTITION BY ano ORDER BY abs(coalesce(v,0)) DESC, chave) rn FROM t) WHERE rn <= 50""")
 
 x("CREATE TABLE meta (verificacao VARCHAR, ordem INT, categoria VARCHAR, grao VARCHAR, nome VARCHAR, descricao VARCHAR, valor_significa VARCHAR)")
 x("INSERT INTO meta VALUES " + ",".join(["(?,?,?,?,?,?,?)"] * len(meta)), [c for m in meta for c in m])
 x(f"COPY meta TO '{OUT}/verificacoes.csv' (HEADER)")
-x(f"COPY ({' UNION ALL '.join(f'SELECT * FROM agg_{m[0]}' for m in meta)} ORDER BY 1,2,3,4) TO '{OUT}/agregado.csv' (HEADER)")
+x(f"CREATE TABLE ag AS {' UNION ALL '.join(f'SELECT * FROM agg_{m[0]}' for m in meta)}")
 x(f"COPY ({' UNION ALL '.join(f'SELECT * FROM cas_{m[0]}' for m in meta)} ORDER BY 1,2) TO '{OUT}/casos.csv' (HEADER)")
-x(f"""COPY (
-  SELECT 'Emendas' base, ano, tipo, uf, count(*)::BIGINT registros, round(sum(emp),2) empenhado, round(sum(pago+rapp),2) pago FROM e GROUP BY ALL
+x(f"""CREATE TABLE tt AS
+  SELECT 'Emendas' base, ano, tipo, uf, nome_funcao funcao, nome_autor autor, count(*)::BIGINT registros, round(sum(emp),2) empenhado, round(sum(pago+rapp),2) pago FROM e GROUP BY ALL
   UNION ALL
-  SELECT 'Documentos' base, ano, tipo, uf, count(*)::BIGINT, round(sum(emp),2), round(sum(pago),2) FROM d GROUP BY ALL
-  ORDER BY 1,2,3,4) TO '{OUT}/totais.csv' (HEADER)""")
-for f in os.listdir(OUT):
+  SELECT 'Documentos' base, ano, tipo, uf, nome_funcao, nome_autor, count(*)::BIGINT, round(sum(emp),2), round(sum(pago),2) FROM d GROUP BY ALL
+  """)
+# sobreposição: quantas emendas têm os dois problemas, por ano e tipo da emenda
+x(f"""COPY (SELECT a.verificacao a, b.verificacao b, e.ano, e.tipo, count(DISTINCT a.emenda)::BIGINT emendas
+  FROM flags a JOIN flags b USING (emenda) JOIN e ON e.codigo_emenda = a.emenda GROUP BY ALL ORDER BY 1,2,3,4) TO '{OUT}/sobreposicao.csv' (HEADER)""")
+
+# ---------------------------------------------------------------------------
+# Compacta agregado e totais: tipo, UF, função e autor viram códigos (dicionario.csv)
+# ---------------------------------------------------------------------------
+x("CREATE TABLE dic (campo VARCHAR, id INT, valor VARCHAR)")
+for campo in ("tipo", "uf", "funcao", "autor"):
+    x(f"""INSERT INTO dic SELECT '{campo}', (row_number() OVER (ORDER BY v))::INT - 1, v FROM (
+          SELECT DISTINCT coalesce({campo}, 'S/I') v FROM ag UNION SELECT DISTINCT coalesce({campo}, 'S/I') FROM tt)""")
+def enc(tbl, extra_sel, cols_out, path):
+    joins = " ".join(f"JOIN dic d_{c} ON d_{c}.campo = '{c}' AND d_{c}.valor = coalesce({tbl}.{c}, 'S/I')" for c in ("tipo", "uf", "funcao", "autor"))
+    x(f"""COPY (SELECT {extra_sel}, {tbl}.ano, d_tipo.id t, d_uf.id u, d_funcao.id f, d_autor.id a, {cols_out}
+          FROM {tbl} {joins} ORDER BY 1, 2) TO '{path}' (HEADER)""")
+enc("ag", "ag.verificacao v", "ag.ocorrencias::BIGINT n, round(ag.valor::DOUBLE)::BIGINT valor", f"{OUT}/agregado.csv")
+enc("tt", "CASE tt.base WHEN 'Emendas' THEN 'E' ELSE 'D' END b", "tt.registros::BIGINT n, round(tt.empenhado::DOUBLE)::BIGINT emp, round(tt.pago::DOUBLE)::BIGINT pago", f"{OUT}/totais.csv")
+x(f"COPY (SELECT * FROM dic ORDER BY campo, id) TO '{OUT}/dicionario.csv' (HEADER)")
+for f in sorted(os.listdir(OUT)):
     print(f, os.path.getsize(os.path.join(OUT, f)))

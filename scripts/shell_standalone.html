@@ -32,8 +32,8 @@
 <script>
 /* Carregador mínimo que imita a API do painel: lê os CSVs da pasta data/, calcula e redesenha a cada filtro. */
 window.dash = (() => {
-  const SRC = { verificacoes: 'data/verificacoes.csv', agregado: 'data/agregado.csv', casos: 'data/casos.csv', totais: 'data/totais.csv' };
-  const DEFAULTS = { ano: '', tipo: '', uf: '', cat: '', verif: 'C01' };
+  const SRC = { verificacoes: 'data/verificacoes.csv', agregado: 'data/agregado.csv', casos: 'data/casos.csv', totais: 'data/totais.csv', dicionario: 'data/dicionario.csv', sobreposicao: 'data/sobreposicao.csv' };
+  const DEFAULTS = { ano: '', tipo: '', uf: '', autor: '', funcao: '', cat: '', verif: 'C01' };
   let params = { ...DEFAULTS };
   const raw = {}, state = {}, calcs = {}, draws = new Map(), onDatas = [];
   let cache = {}, queued = false;

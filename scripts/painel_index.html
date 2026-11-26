@@ -20,6 +20,22 @@
   .ce-filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
   .ce-filter { background: var(--ce-card); border-radius: 8px; box-shadow: var(--ce-shadow); padding: 7px 10px 8px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .ce-filter label { font-size: 10px; color: var(--color-fg); }
+  .ce-filter .ce-input { width: 100%; min-width: 0; box-sizing: border-box; font: inherit; font-size: 11px; color: var(--color-fg); background: transparent; border: 0; border-bottom: 1px solid var(--color-border-line); padding: 3px 0; }
+  .ce-filter .ce-input::placeholder { color: var(--color-fg); opacity: 1; }
+  .ce-filter .ce-input:focus-visible { outline: 2px solid var(--ce-blue); outline-offset: 2px; }
+  .ce-matrix > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .ce-matrix > summary::-webkit-details-marker { display: none; }
+  .ce-matrix > summary::after { content: "▾ mostrar"; font-family: var(--ce-text); font-weight: 400; font-size: 10.5px; color: var(--ce-blue); }
+  .ce-matrix[open] > summary::after { content: "▴ esconder"; }
+  .ce-matrix-body { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+  .ce-heat { position: relative; overflow-x: auto; }
+  .ce-heat svg { display: block; }
+  .ce-heat text { font-size: 9.5px; font-family: var(--ce-text); fill: var(--color-fg-muted); }
+  .ce-heat .cell-t { font-size: 8.5px; pointer-events: none; }
+  .ce-heat rect.cell { cursor: pointer; }
+  .ce-heat rect.cell:hover { stroke: var(--color-fg); stroke-width: 1.5; }
+  .ce-scale { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 10px; color: var(--color-fg-muted); }
+  .ce-scale i { display: inline-block; width: 140px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, color-mix(in srgb, #034873 6%, var(--ce-card)), var(--ce-navy)); }
   .ce-filter select { appearance: none; -webkit-appearance: none; width: 100%; min-width: 0; font: inherit; font-size: 11px; color: var(--color-fg); background-color: transparent;
     border: 0; border-bottom: 1px solid var(--color-border-line); padding: 3px 18px 3px 0; cursor: pointer; text-overflow: ellipsis;
     background-image: linear-gradient(45deg, transparent 50%, var(--color-fg-muted) 50%), linear-gradient(135deg, var(--color-fg-muted) 50%, transparent 50%);
@@ -80,8 +96,10 @@
 
   <section class="ce-filters" id="filtros" aria-label="Filtros">
     <div class="ce-filter"><label for="f-ano">Ano</label><select id="f-ano" data-draw="f-ano" data-source="totais"></select></div>
-    <div class="ce-filter"><label for="f-tipo">Tipo de Emenda</label><select id="f-tipo" data-draw="f-tipo" data-source="totais"></select></div>
-    <div class="ce-filter"><label for="f-uf">UF</label><select id="f-uf" data-draw="f-uf" data-source="totais"></select></div>
+    <div class="ce-filter"><label for="f-tipo">Tipo de Emenda</label><select id="f-tipo" data-draw="f-tipo" data-source="dicionario"></select></div>
+    <div class="ce-filter"><label for="f-uf">UF</label><select id="f-uf" data-draw="f-uf" data-source="dicionario"></select></div>
+    <div class="ce-filter"><label for="f-autor">Autor</label><input id="f-autor" class="ce-input" list="f-autor-lista" placeholder="Todos" autocomplete="off"><datalist id="f-autor-lista" data-draw="f-autor" data-source="dicionario"></datalist></div>
+    <div class="ce-filter"><label for="f-funcao">Função</label><select id="f-funcao" data-draw="f-funcao" data-source="dicionario"></select></div>
     <div class="ce-filter"><label for="f-cat">Tipo de Problema</label>
       <select id="f-cat">
         <option value="">Todos</option>
@@ -148,6 +166,16 @@
     </section>
   </div>
 
+  <details class="ce-card ce-matrix" id="sobreposicao">
+    <summary class="ce-card-title">Sobreposição de Problemas</summary>
+    <div class="ce-matrix-body">
+      <p class="ce-hint">Cada célula: das emendas com o problema da linha, quantas % também têm o da coluna. Na diagonal, o total de emendas com o problema. Clique numa célula para abrir a verificação da linha.</p>
+      <div class="ce-heat" id="matriz-calor" data-draw="matriz" data-source="matriz" role="img" aria-label="Matriz de calor da sobreposição entre problemas, por emenda"></div>
+      <div class="ce-scale"><span>0%</span><i></i><span>100%</span></div>
+      <p class="ce-hint">Só emendas com código. Responde aos filtros Ano, Tipo de Emenda e Tipo de Problema.</p>
+    </div>
+  </details>
+
   <section class="ce-card" id="casos">
     <h2 class="ce-card-title">Maiores Casos: <span data-draw="casos-titulo">—</span></h2>
     <div class="ce-tablewrap">
@@ -202,31 +230,40 @@
     return s + 'R$ ' + L.format(',.0f')(a);
   }
   window.ceFmt = { fInt, fPct, fBRL, fMoney };
-  window.ceP = () => { const p = dash.params(); return { ano: p.ano || '', tipo: p.tipo || '', uf: p.uf || '', cat: p.cat || '', verif: p.verif || 'C01' }; };
+  window.ceP = () => { const p = dash.params(); return { ano: p.ano || '', tipo: p.tipo || '', uf: p.uf || '', autor: p.autor || '', funcao: p.funcao || '', cat: p.cat || '', verif: p.verif || 'C01' }; };
+
+  // Tipo, UF, função e autor vêm como códigos (t, u, f, a) no agregado e nos totais; o dicionário traduz.
+  // keepCoded(dicionario, params, skipAno) devolve um teste para linhas codificadas; keepNamed testa linhas com nomes.
+  window.ceKeepCoded = (dicionario, p, skipAno) => {
+    const id = (campo, valor) => { if (!valor) return null; const r = dicionario.find((d) => d.campo === campo && d.valor === valor); return r ? r.id : '__nenhum__'; };
+    const t = id('tipo', p.tipo), u = id('uf', p.uf), f = id('funcao', p.funcao), a = id('autor', p.autor);
+    return (r) => (skipAno || !p.ano || r.ano === p.ano) && (t == null || r.t === t) && (u == null || r.u === u) && (f == null || r.f === f) && (a == null || r.a === a);
+  };
+  window.ceKeepNamed = (p, skipAno) => (r) => (skipAno || !p.ano || r.ano === p.ano) && (!p.tipo || r.tipo === p.tipo) && (!p.uf || r.uf === p.uf) && (!p.funcao || r.funcao === p.funcao) && (!p.autor || r.autor === p.autor);
 
   dash.calc('base', {
     title: 'Totais da base no filtro',
-    description: 'Registros, empenhado e pago de cada base, nos filtros de ano, tipo e UF.',
-    inputs: ['totais'],
-    fn: (totais) => {
-      const p = dash.params(); const ok = (r) => (!p.ano || String(r.ano) === p.ano) && (!p.tipo || r.tipo === p.tipo) && (!p.uf || r.uf === p.uf);
-      const out = { Emendas: { base: 'Emendas', registros: 0, empenhado: 0, pago: 0 }, Documentos: { base: 'Documentos', registros: 0, empenhado: 0, pago: 0 } };
-      for (const r of totais) if (ok(r) && out[r.base]) { out[r.base].registros += +r.registros; out[r.base].empenhado += +r.empenhado; out[r.base].pago += +r.pago; }
-      return [out.Emendas, out.Documentos];
+    description: 'Registros, empenhado e pago de cada base, nos filtros de ano, tipo, UF, autor e função.',
+    inputs: ['totais', 'dicionario'],
+    fn: (totais, dicionario) => {
+      const ok = window.ceKeepCoded(dicionario, dash.params(), false);
+      const out = { E: { base: 'Emendas', registros: 0, empenhado: 0, pago: 0 }, D: { base: 'Documentos', registros: 0, empenhado: 0, pago: 0 } };
+      for (const r of totais) if (ok(r) && out[r.b]) { out[r.b].registros += +r.n; out[r.b].empenhado += +r.emp; out[r.b].pago += +r.pago; }
+      return [out.E, out.D];
     }
   });
 
   dash.calc('resumo', {
     title: 'Ocorrências por verificação',
     description: 'Ocorrências e valor afetado de cada verificação nos filtros, com a parcela da base atingida.',
-    inputs: ['verificacoes', 'agregado', 'base'],
-    fn: (verificacoes, agregado, base) => {
-      const p = dash.params(); const ok = (r) => (!p.ano || String(r.ano) === p.ano) && (!p.tipo || r.tipo === p.tipo) && (!p.uf || r.uf === p.uf);
-      const tot = {}; for (const r of agregado) if (ok(r)) { const t = tot[r.verificacao] || (tot[r.verificacao] = { n: 0, v: 0 }); t.n += +r.ocorrencias; t.v += +r.valor; }
+    inputs: ['verificacoes', 'agregado', 'base', 'dicionario'],
+    fn: (verificacoes, agregado, base, dicionario) => {
+      const p = dash.params(); const ok = window.ceKeepCoded(dicionario, p, false);
+      const tot = {}; for (const r of agregado) if (ok(r)) { const t = tot[r.v] || (tot[r.v] = { n: 0, v: 0 }); t.n += +r.n; t.v += +r.valor; }
       const den = { Emenda: base[0] ? base[0].registros : 0, Documento: base[1] ? base[1].registros : 0 };
       return verificacoes
         .filter((m) => !p.cat || m.categoria === p.cat)
-        .map((m) => { const t = tot[m.verificacao] || { n: 0, v: 0 }; return { verificacao: m.verificacao, ordem: +m.ordem, nome: m.nome, categoria: m.categoria, grao: m.grao, valor_significa: m.valor_significa, ocorrencias: t.n, pct: den[m.grao] ? t.n / den[m.grao] : null, valor: Math.round(t.v * 100) / 100 }; })
+        .map((m) => { const t = tot[m.verificacao] || { n: 0, v: 0 }; return { verificacao: m.verificacao, ordem: +m.ordem, nome: m.nome, categoria: m.categoria, grao: m.grao, valor_significa: m.valor_significa, ocorrencias: t.n, pct: den[m.grao] ? t.n / den[m.grao] : null, valor: t.v }; })
         .sort((a, b) => a.ordem - b.ordem);
     }
   });
@@ -234,17 +271,16 @@
   dash.calc('kpi', {
     title: 'Grandes números',
     description: 'Empenhado divergente, pago acima do empenhado, valores sem código e linhas duplicadas, nos filtros.',
-    inputs: ['agregado', 'base'],
-    fn: (agregado, base) => {
-      const p = dash.params(); const ok = (r) => (!p.ano || String(r.ano) === p.ano) && (!p.tipo || r.tipo === p.tipo) && (!p.uf || r.uf === p.uf);
-      const s = {}; for (const r of agregado) if (ok(r)) { const t = s[r.verificacao] || (s[r.verificacao] = { n: 0, v: 0 }); t.n += +r.ocorrencias; t.v += +r.valor; }
+    inputs: ['agregado', 'dicionario'],
+    fn: (agregado, dicionario) => {
+      const ok = window.ceKeepCoded(dicionario, dash.params(), false);
+      const s = {}; for (const r of agregado) if (ok(r)) { const t = s[r.v] || (s[r.v] = { n: 0, v: 0 }); t.n += +r.n; t.v += +r.valor; }
       const g = (id) => s[id] || { n: 0, v: 0 };
-      const emendas = base[0] ? base[0].registros : 0;
       return [{
-        c01_n: g('C01').n, c01_v: Math.round(g('C01').v), c01_pct: emendas ? g('C01').n / emendas : null,
-        pago_n: g('V02').n, pago_v: Math.round(g('V02').v + g('V07').v), v07_n: g('V07').n,
-        s01_n: g('S01').n, s05_n: g('S05').n, sem_codigo_v: Math.round(g('S01').v + g('S05').v),
-        d01_n: g('D01').n, d01_v: Math.round(g('D01').v)
+        c01_n: g('C01').n, c01_v: g('C01').v,
+        pago_n: g('V02').n, pago_v: g('V02').v + g('V07').v, v07_n: g('V07').n,
+        s01_n: g('S01').n, s05_n: g('S05').n, sem_codigo_v: g('S01').v + g('S05').v,
+        d01_n: g('D01').n, d01_v: g('D01').v
       }];
     }
   });
@@ -254,41 +290,63 @@
     description: 'Casos de maior valor da verificação escolhida, nos filtros.',
     inputs: ['casos'],
     fn: (casos) => {
-      const p = dash.params(); const v = p.verif || 'C01';
+      const p = window.ceP(); const ok = window.ceKeepNamed(p, false);
       return casos
-        .filter((r) => r.verificacao === v && (!p.ano || String(r.ano) === p.ano) && (!p.tipo || r.tipo === p.tipo) && (!p.uf || r.uf === p.uf))
+        .filter((r) => r.verificacao === p.verif && ok(r))
         .sort((a, b) => Math.abs(+b.valor) - Math.abs(+a.valor))
-        .map((r, i) => ({ pos: i + 1, chave: r.chave, ano: +r.ano, autor: r.autor, uf: r.uf, tipo: r.tipo, detalhe: r.detalhe, valor_a: r.valor_a === null || r.valor_a === '' ? null : +r.valor_a, valor_b: r.valor_b === null || r.valor_b === '' ? null : +r.valor_b, valor: +r.valor }));
+        .map((r, i) => ({ pos: i + 1, chave: r.chave, ano: +r.ano, autor: r.autor, uf: r.uf, funcao: r.funcao, tipo: r.tipo, detalhe: r.detalhe, valor_a: r.valor_a === null || r.valor_a === '' ? null : +r.valor_a, valor_b: r.valor_b === null || r.valor_b === '' ? null : +r.valor_b, valor: +r.valor }));
     }
   });
 
   dash.calc('anual', {
     title: 'Empenhado por ano nas duas bases',
-    description: 'Soma do empenhado por ano na base de emendas e na de documentos, nos filtros de tipo e UF.',
-    inputs: ['totais'],
-    fn: (totais) => {
-      const p = dash.params(); const m = new Map();
+    description: 'Soma do empenhado por ano na base de emendas e na de documentos, nos filtros (menos o de ano).',
+    inputs: ['totais', 'dicionario'],
+    fn: (totais, dicionario) => {
+      const ok = window.ceKeepCoded(dicionario, dash.params(), true); const m = new Map();
       for (const r of totais) {
-        if ((p.tipo && r.tipo !== p.tipo) || (p.uf && r.uf !== p.uf)) continue;
+        if (!ok(r)) continue;
         const a = +r.ano; const o = m.get(a) || { ano: a, emendas: 0, documentos: 0 };
-        if (r.base === 'Emendas') o.emendas += +r.empenhado; else o.documentos += +r.empenhado;
+        if (r.b === 'E') o.emendas += +r.emp; else o.documentos += +r.emp;
         m.set(a, o);
       }
-      return [...m.values()].sort((a, b) => a.ano - b.ano).map((o) => ({ ano: o.ano, emendas: Math.round(o.emendas), documentos: Math.round(o.documentos), diferenca: Math.round(o.documentos - o.emendas) }));
+      return [...m.values()].sort((a, b) => a.ano - b.ano).map((o) => ({ ano: o.ano, emendas: o.emendas, documentos: o.documentos, diferenca: o.documentos - o.emendas }));
     }
   });
 
   dash.calc('evolucao', {
     title: 'Ocorrências por ano da verificação selecionada',
-    description: 'Ocorrências e valor por ano da verificação escolhida, nos filtros de tipo e UF.',
-    inputs: ['agregado'],
-    fn: (agregado) => {
-      const p = dash.params(); const v = p.verif || 'C01'; const m = new Map();
+    description: 'Ocorrências e valor por ano da verificação escolhida, nos filtros (menos o de ano).',
+    inputs: ['agregado', 'dicionario'],
+    fn: (agregado, dicionario) => {
+      const p = window.ceP(); const ok = window.ceKeepCoded(dicionario, dash.params(), true); const m = new Map();
       for (const r of agregado) {
-        if (r.verificacao !== v || (p.tipo && r.tipo !== p.tipo) || (p.uf && r.uf !== p.uf)) continue;
-        const a = +r.ano; const o = m.get(a) || { ano: a, ocorrencias: 0, valor: 0 }; o.ocorrencias += +r.ocorrencias; o.valor += +r.valor; m.set(a, o);
+        if (r.v !== p.verif || !ok(r)) continue;
+        const a = +r.ano; const o = m.get(a) || { ano: a, ocorrencias: 0, valor: 0 }; o.ocorrencias += +r.n; o.valor += +r.valor; m.set(a, o);
       }
-      return [...m.values()].sort((a, b) => a.ano - b.ano).map((o) => ({ ano: o.ano, ocorrencias: o.ocorrencias, valor: Math.round(o.valor) }));
+      return [...m.values()].sort((a, b) => a.ano - b.ano);
+    }
+  });
+
+  dash.calc('matriz', {
+    title: 'Sobreposição de problemas por emenda',
+    description: 'Para cada par de verificações, quantas emendas têm as duas, e a parcela das emendas da linha que também têm a da coluna.',
+    inputs: ['sobreposicao', 'verificacoes'],
+    fn: (sobreposicao, verificacoes) => {
+      const p = window.ceP();
+      const meta = new Map(verificacoes.filter((m) => !p.cat || m.categoria === p.cat).map((m) => [m.verificacao, m]));
+      const n = new Map();
+      for (const r of sobreposicao) {
+        if ((p.ano && r.ano !== p.ano) || (p.tipo && r.tipo !== p.tipo) || !meta.has(r.a) || !meta.has(r.b)) continue;
+        const k = r.a + '|' + r.b; n.set(k, (n.get(k) || 0) + +r.emendas);
+      }
+      const ids = [...meta.keys()].filter((id) => n.get(id + '|' + id)).sort((x, y) => +meta.get(x).ordem - +meta.get(y).ordem);
+      const rows = [];
+      for (const a of ids) {
+        const na = n.get(a + '|' + a);
+        for (const b of ids) { const ab = n.get(a + '|' + b) || 0; rows.push({ par: a + '-' + b, linha: a, coluna: b, linha_nome: meta.get(a).nome, coluna_nome: meta.get(b).nome, emendas: ab, emendas_linha: na, parcela: na ? ab / na : 0 }); }
+      }
+      return rows;
     }
   });
 })();
@@ -315,17 +373,25 @@
   kpiDraw('k-dupv', 'd01_v', fMoney);
 
   // filtros
-  const filterDraw = (name, key, values) => dash.draw(name, (sel) => {
-    const t = dash.data('totais');
-    const opts = t.status === 'ok' ? values(t.data) : [];
-    sel.replaceChildren(new Option('Todos', ''), ...opts.map((v) => new Option(v, v)));
+  const dicOpts = (campo) => { const d = dash.data('dicionario'); return d.status === 'ok' ? d.data.filter((r) => r.campo === campo && r.valor !== 'S/I').map((r) => r.valor) : []; };
+  const selDraw = (name, key, opts) => dash.draw(name, (sel) => {
+    sel.replaceChildren(new Option('Todos', ''), ...opts().map((v) => new Option(v, v)));
     sel.value = P()[key];
     sel.onchange = () => dash.setParams({ [key]: sel.value || null });
   });
-  const uniq = (rows, k) => [...new Set(rows.map((r) => String(r[k])))];
-  filterDraw('f-ano', 'ano', (rows) => uniq(rows, 'ano').sort());
-  filterDraw('f-tipo', 'tipo', (rows) => uniq(rows, 'tipo').sort((a, b) => a.localeCompare(b, 'pt-BR')));
-  filterDraw('f-uf', 'uf', (rows) => uniq(rows, 'uf').sort((a, b) => (a.length > 2) - (b.length > 2) || a.localeCompare(b, 'pt-BR')));
+  selDraw('f-ano', 'ano', () => { const t = dash.data('totais'); return t.status === 'ok' ? [...new Set(t.data.map((r) => r.ano))].sort() : []; });
+  selDraw('f-tipo', 'tipo', () => dicOpts('tipo').sort((a, b) => a.localeCompare(b, 'pt-BR')));
+  selDraw('f-uf', 'uf', () => dicOpts('uf').sort((a, b) => (a.length > 2) - (b.length > 2) || a.localeCompare(b, 'pt-BR')));
+  selDraw('f-funcao', 'funcao', () => dicOpts('funcao').filter((v) => v !== 'MULTIPLO').concat(dicOpts('funcao').includes('MULTIPLO') ? ['MULTIPLO'] : []));
+  dash.draw('f-autor', (list) => { list.replaceChildren(...dicOpts('autor').map((v) => new Option(v))); });
+  const autorOk = (v) => dicOpts('autor').includes(v);
+  document.querySelectorAll('#f-autor').forEach((inp) => {
+    const apply = () => { const v = inp.value.trim().toUpperCase(); if (!v) dash.setParams({ autor: null }); else if (autorOk(v)) dash.setParams({ autor: v }); };
+    inp.addEventListener('change', apply);
+    inp.addEventListener('input', () => { if (autorOk(inp.value.trim().toUpperCase()) || !inp.value) apply(); });
+    inp.addEventListener('blur', () => { inp.value = P().autor; });
+  });
+  dash.onData(() => { const p = P(); document.querySelectorAll('#f-autor').forEach((i) => { if (document.activeElement !== i) i.value = p.autor; }); });
 
   dash.draw('f-verif', (sel) => {
     const v = dash.data('verificacoes'); const p = P();
@@ -342,7 +408,7 @@
     const v = dash.data('verificacoes'); const m = v.status === 'ok' ? v.data.find((x) => x.verificacao === cur) : null;
     dash.setParams({ cat, verif: (!cat || (m && m.categoria === cat)) ? cur : firstOfCat(cat) });
   }));
-  document.querySelectorAll('#f-limpar').forEach((b) => b.addEventListener('click', () => dash.setParams({ ano: null, tipo: null, uf: null, cat: null, verif: null })));
+  document.querySelectorAll('#f-limpar').forEach((b) => b.addEventListener('click', () => dash.setParams({ ano: null, tipo: null, uf: null, autor: null, funcao: null, cat: null, verif: null })));
   dash.onData(() => { const p = P(); document.querySelectorAll('#f-cat').forEach((s) => { if (document.activeElement !== s) s.value = p.cat; }); });
 
   const msgRow = (tb, cols, t) => { const td = document.createElement('td'); td.colSpan = cols; td.className = 'ce-empty'; td.textContent = t; const tr = document.createElement('tr'); tr.append(td); tb.replaceChildren(tr); };
@@ -378,7 +444,7 @@
 
   // quantas linhas de casos aparecem; volta a 25 quando a verificação ou um filtro muda
   const STEP = 25; let limit = STEP, limitKey = '';
-  const keyNow = () => { const p = P(); return [p.verif, p.ano, p.tipo, p.uf].join('|'); };
+  const keyNow = () => { const p = P(); return [p.verif, p.ano, p.tipo, p.uf, p.autor, p.funcao].join('|'); };
   const total = () => { const c = dash.data('casos_sel'); return c.status === 'ok' && Array.isArray(c.data) ? c.data.length : 0; };
   const syncLimit = () => { const k = keyNow(); if (k !== limitKey) { limitKey = k; limit = STEP; } };
   const setButtons = () => {
@@ -489,6 +555,45 @@
       .on('pointerleave', () => tip.attr('hidden', ''));
     const lbl = (v) => v >= 1e6 ? (v / 1e6).toFixed(2).replace('.', ',') + ' Mi' : v >= 1e4 ? (v / 1e3).toFixed(1).replace('.', ',') + ' Mil' : fInt(v);
     if (x.bandwidth() > 24) svg.append('g').selectAll('text').data(data).join('text').attr('class', 'lbl').attr('x', (d) => x(d.ano) + x.bandwidth() / 2).attr('y', (d) => y(d.ocorrencias) - 4).attr('text-anchor', 'middle').text((d) => lbl(d.ocorrencias));
+  });
+
+  // matriz de calor da sobreposição (desenha só quando a seção está aberta)
+  document.querySelectorAll('#sobreposicao').forEach((d) => d.addEventListener('toggle', () => { if (d.open) dash.draw('matriz'); }));
+  dash.draw('matriz', (el) => {
+    const box = el.closest('details');
+    if (box && !box.open) { el.replaceChildren(); return; }
+    const s = dash.data('matriz'); if (!ready(el, s, 'Nenhuma emenda com esses problemas nos filtros.')) return;
+    const rows = s.data; const ids = [...new Set(rows.map((r) => r.linha))]; const k = ids.length;
+    const left = 40, top = 34;
+    const avail = Math.max(300, el.clientWidth || 720);
+    const cell = Math.max(15, Math.min(34, Math.floor((avail - left - 6) / k)));
+    const w = left + cell * k + 6, h = top + cell * k + 6;
+    el.replaceChildren();
+    const svg = d3.select(el).append('svg').attr('width', w).attr('height', h).attr('viewBox', `0 0 ${w} ${h}`);
+    const tip = d3.select(el).append('div').attr('class', 'ce-tip').attr('hidden', '');
+    const pos = new Map(ids.map((id, i) => [id, i]));
+    svg.append('g').selectAll('text').data(ids).join('text')
+      .attr('transform', (d, i) => `translate(${left + i * cell + cell / 2},${top - 5}) rotate(-55)`).text((d) => d);
+    svg.append('g').selectAll('text').data(ids).join('text')
+      .attr('x', left - 5).attr('y', (d, i) => top + i * cell + cell / 2 + 3).attr('text-anchor', 'end').text((d) => d);
+    const fill = (d) => d.linha === d.coluna ? 'var(--color-panel)' : (d.emendas ? `color-mix(in srgb, var(--ce-navy) ${Math.round(8 + 92 * d.parcela)}%, var(--ce-card))` : 'var(--ce-card)');
+    const g = svg.append('g');
+    g.selectAll('rect').data(rows).join('rect').attr('class', 'cell')
+      .attr('x', (d) => left + pos.get(d.coluna) * cell).attr('y', (d) => top + pos.get(d.linha) * cell)
+      .attr('width', cell - 1).attr('height', cell - 1).attr('rx', 2).style('fill', fill)
+      .on('click', (e, d) => dash.setParams({ verif: d.linha }))
+      .on('pointermove', (event, d) => showTip(el, tip, event, d.linha === d.coluna
+        ? [d.linha + ' · ' + d.linha_nome, fInt(d.emendas) + ' emendas com este problema']
+        : [d.linha + ' → ' + d.coluna, d.linha_nome, 'também: ' + d.coluna_nome, fInt(d.emendas) + ' de ' + fInt(d.emendas_linha) + ' emendas (' + Math.round(d.parcela * 100) + '%)']))
+      .on('pointerleave', () => tip.attr('hidden', ''));
+    if (cell >= 22) {
+      const short = (v) => v >= 1e4 ? Math.round(v / 1e3) + 'k' : String(v);
+      g.selectAll('text').data(rows.filter((d) => d.emendas)).join('text').attr('class', 'cell-t')
+        .attr('x', (d) => left + pos.get(d.coluna) * cell + (cell - 1) / 2).attr('y', (d) => top + pos.get(d.linha) * cell + (cell - 1) / 2 + 3)
+        .attr('text-anchor', 'middle')
+        .style('fill', (d) => d.linha !== d.coluna && d.parcela > 0.5 ? 'var(--ce-card)' : 'var(--color-fg)')
+        .text((d) => d.linha === d.coluna ? short(d.emendas) : (d.parcela < 0.005 ? '·' : Math.round(d.parcela * 100)));
+    }
   });
 })();
 </script>
