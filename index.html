@@ -252,7 +252,7 @@ window.dash = (() => {
   }
   const runDraw = (name) => { const fn = draws.get(name); if (fn) document.querySelectorAll(`[data-draw="${name}"]`).forEach((el) => { try { fn(el); } catch (e) { console.error(name, e); } }); };
   function render() { queued = false; cache = {}; onDatas.forEach((f) => { try { f(); } catch (e) { console.error(e); } }); draws.forEach((_, n) => runDraw(n)); }
-  const schedule = () => { if (!queued) { queued = true; requestAnimationFrame(render); } };
+  const schedule = () => { if (!queued) { queued = true; setTimeout(render, 0); } };
   for (const [id, url] of Object.entries(SRC)) {
     d3.csv(url).then((rows) => { raw[id] = rows; state[id] = 'ok'; schedule(); }).catch((e) => { console.error(url, e); state[id] = 'error'; schedule(); });
   }
