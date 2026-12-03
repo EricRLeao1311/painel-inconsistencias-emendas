@@ -3,6 +3,9 @@
 <style>
   /* Estilo dos painéis da Central das Emendas: cartões brancos com sombra suave, azul-marinho, números em fonte tipo DIN */
   .ce {
+    --color-fg: #1c232b; --color-fg-muted: #5d6874; --color-bg: #ffffff; --color-panel: #f4f6f9; --color-border-line: #e2e6eb;
+    --cds-surface-popover: #ffffff; --cds-border: #d8dee6; --cds-shadow-popover: 0 6px 18px rgba(16, 30, 54, .14);
+    color-scheme: light; background: #f3f5f8; padding: 18px; border-radius: 14px;
     --ce-navy: color-mix(in srgb, #034873 78%, var(--color-fg));
     --ce-blue: color-mix(in srgb, #0D7BBF 85%, var(--color-fg));
     --ce-light: color-mix(in srgb, #6394BF 85%, var(--color-fg));
@@ -201,18 +204,6 @@
     </div>
   </section>
 
-  <details class="ce-notes" id="notas">
-    <summary>Como as verificações foram feitas</summary>
-    <ul data-read lang="pt-BR">
-      <li>Base de emendas: arquivo único de Emendas Parlamentares (uma linha por emenda). Base de documentos: documentos de empenho, liquidação e pagamento das emendas.</li>
-      <li>Os cruzamentos ligam as bases pelo código da emenda; códigos S/I ficam de fora e entram em "Sem informação". Diferenças de até R$ 1 são ignoradas.</li>
-      <li>O pago da emenda é comparado como pago no exercício + RAP pago. % da base usa o total de emendas ou de documentos nos filtros.</li>
-      <li>"Sem município" e "sem UF" incluem emendas de gasto nacional ou estadual. Função, subfunção e ação "MULTIPLO" não contam como divergência e têm verificação própria.</li>
-      <li>O dígito verificador de 66.964 CNPJs de favorecidos foi testado: nenhum inválido.</li>
-      <li>Ano e UF seguem cada base: da emenda nas verificações de emenda; do local de gasto nas de documento. Casos: até 50 de maior valor por verificação e ano.</li>
-      <li>Liquidações aparecem sem valor porque a base de documentos não traz o valor liquidado; o liquidado só existe no arquivo de emendas.</li>
-    </ul>
-  </details>
 </div>
 
 <script>
